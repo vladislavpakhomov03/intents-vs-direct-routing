@@ -1,0 +1,23 @@
+# macos
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# jetbrains
+.idea/
+*.iml
+
+# go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.*
+
+# env
+.env
+.env.local
