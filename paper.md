@@ -40,47 +40,64 @@ of conditions.
 ### 2.1 Direct routing
 
 A user sells $q$ units of token $A$ for token $B$. A router splits the trade
-across paths $j = 1, \dots, n$ through on-chain venues: AMM pools, oracle-based
-AMMs, on-chain order books. Let $F_j(\Delta; s)$ be the amount of $B$ received
-for sending $\Delta$ of $A$ along path $j$ when the chain is in state $s$,
-before gas, and $G_j$ the gas cost of using path $j$. Gas is paid separately in
-the chain's native token; we convert it into units of $B$ at the market price,
-so that direct swaps are comparable with intents, where the third party pays gas
-and recovers it through the price. The routing problem is
+across on-chain venues (AMM pools, oracle-based AMMs, on-chain order books),
+possibly through intermediate tokens. Since different routes can pass through
+the same pool, we follow [[2]](#ref-2), [[3]](#ref-3) and set the problem over
+pools rather than paths. Let $i = 1, \dots, m$ index the pools and
+$k = 1, \dots, n$ the tokens. A trade with pool $i$ sends it
+$\Delta_i \in \mathbb{R}^n_+$ and receives $\Lambda_i \in \mathbb{R}^n_+$, both
+zero outside the tokens of the pool. Let $T_i(s)$ be the set of trades pool $i$
+accepts when the chain is in state $s$, and $G_i$ the gas cost of using it. Gas
+is paid separately in the chain's native token; we convert it into units of $B$
+at the market price, so that direct swaps are comparable with intents, where the
+third party pays gas and recovers it through the price. The routing problem is
 
 $$
-V_d(s) = \max_{\Delta,\, z} \; \sum_{j=1}^{n} \big( F_j(\Delta_j; s) - G_j z_j \big)
+V_d(s) = \max_{\Delta,\, \Lambda,\, z} \; \Psi_B - \sum_{i=1}^{m} G_i z_i
 \quad \text{s.t.} \quad
-\sum_{j=1}^{n} \Delta_j = q, \qquad
-0 \le \Delta_j \le q\, z_j, \qquad
-z_j \in \{0, 1\}.
+\Psi = \sum_{i=1}^{m} (\Lambda_i - \Delta_i), \qquad
+\Psi_A \ge -q, \qquad
+\Psi_k \ge 0 \;\; (k \ne A), \qquad
+(\Delta_i, \Lambda_i) \in z_i\, T_i(s), \qquad
+z_i \in \{0, 1\}.
 $$
 
-where $z_j \in \{0, 1\}$ indicates whether path $j$ is used; its gas cost is
-paid only if it is. The value $V_d(s)$ is the best net output of a direct swap
-in state $s$.
+where $\Psi$ is the user's net change in each token and $z_i \in \{0, 1\}$
+indicates whether pool $i$ is used; its gas cost is paid only if it is. The
+trades are tied together only through $\Psi$: a token received from one pool can
+be sent to another, which is how multi-hop routes arise. The value $V_d(s)$ is
+the best net output of a direct swap in state $s$.
 
 The formulation does not depend on the venue type: any venue enters only through
-its output function $F_j$. Without gas ($G_j = 0$) the problem is convex
-whenever every $F_j$ is concave in $\Delta$, that is, whenever each additional
-unit sold along a path yields no more than the previous one. This holds for all
-constant function market makers [[2]](#ref-2). For example, for a
-constant-product pool with reserves $(x, y)$ and fee $f$,
+its set of acceptable trades $T_i$. Without gas ($G_i = 0$) the problem is
+convex for any route structure whenever every $T_i$ is convex. This holds for
+all constant function market makers, which accept a trade if it does not
+decrease a concave trading function $\varphi_i$ of the reserves $R_i$
+[[2]](#ref-2):
 
 $$
-F(\Delta) = \frac{y\,(1-f)\,\Delta}{x + (1-f)\,\Delta}.
+T_i(s) = \big\{ (\Delta, \Lambda) : \varphi_i\big(R_i(s) + \gamma_i \Delta - \Lambda\big) \ge \varphi_i\big(R_i(s)\big) \big\},
 $$
 
-It also holds for on-chain order books, where each price level is worse than the
-previous one, and typically for oracle-based AMMs.
+where $1 - \gamma_i$ is the pool fee. For example, a constant-product pool with
+reserves $(x, y)$ and fee $f$ has $\varphi(x, y) = xy$, and selling it $\Delta$
+of the first token yields
 
-With a fixed gas cost per path the problem becomes mixed-integer
-[[3]](#ref-3): on small trades an extra path may cost more in gas than it
-saves in price impact, while on large trades splitting across many paths pays
+$$
+\Lambda(\Delta) = \frac{y\,(1-f)\,\Delta}{x + (1-f)\,\Delta},
+$$
+
+which is concave: each additional unit sold yields no more than the previous
+one. This also holds for on-chain order books, where each price level is worse
+than the previous one, and typically for oracle-based AMMs.
+
+With a fixed gas cost per pool the problem becomes mixed-integer
+[[3]](#ref-3): on small trades an extra pool may cost more in gas than it
+saves in price impact, while on large trades splitting across many pools pays
 off. Production aggregators solve this problem heuristically.
 
 The problem is defined over pools, not venues: a pool of another DEX is just
-another path $j$. Aggregators have always solved it over all available pools;
+another pool $i$. Aggregators have always solved it over all available pools;
 some DEXs now do the same, routing swaps through competitors' liquidity
 [[4]](#ref-4). For the best direct route this changes nothing, but
 it narrows the gap between a swap on a single DEX and an aggregated one.
